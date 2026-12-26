@@ -78,8 +78,8 @@ pub(crate) async fn run_update_prompt_if_needed(
         }
         Some(UpdateSelection::NotNow) | None => Ok(UpdatePromptOutcome::Continue),
         Some(UpdateSelection::DontRemind) => {
-            if let Err(err) = updates::dismiss_version(config, screen.latest_version()).await {
-                tracing::error!("Failed to persist update dismissal: {err}");
+            if let Err(err) = updates::disable_update_reminders(config).await {
+                tracing::error!("Failed to disable update reminders: {err}");
             }
             Ok(UpdatePromptOutcome::Continue)
         }
@@ -113,7 +113,7 @@ impl UpdatePromptScreen {
             latest_version,
             current_version: env!("CARGO_PKG_VERSION").to_string(),
             update_action,
-            highlighted: UpdateSelection::UpdateNow,
+            highlighted: UpdateSelection::NotNow,
             selection: None,
         }
     }
@@ -160,10 +160,6 @@ impl UpdatePromptScreen {
     fn selection(&self) -> Option<UpdateSelection> {
         self.selection
     }
-
-    fn latest_version(&self) -> &str {
-        self.latest_version.as_str()
-    }
 }
 
 impl UpdateSelection {
@@ -194,7 +190,7 @@ impl WidgetRef for &UpdatePromptScreen {
         column.push("");
         column.push(Line::from(vec![
             "  ✨\u{200A}".bold().cyan(),
-            "Update available!".bold(),
+            "Вышло обновление".bold(),
             " ".into(),
             format!(
                 "{current} -> {latest}",
@@ -214,17 +210,17 @@ impl WidgetRef for &UpdatePromptScreen {
         column.push("");
         column.push(selection_option_row(
             0,
-            format!("Update now (runs `{update_command}`)"),
+            format!("Установить (команда: `{update_command}`)"),
             self.highlighted == UpdateSelection::UpdateNow,
         ));
         column.push(selection_option_row(
             1,
-            "Skip".to_string(),
+            "Не устанавливать".to_string(),
             self.highlighted == UpdateSelection::NotNow,
         ));
         column.push(selection_option_row(
             2,
-            "Skip until next version".to_string(),
+            "Больше не спрашивать".to_string(),
             self.highlighted == UpdateSelection::DontRemind,
         ));
         column.push("");
@@ -271,17 +267,18 @@ mod tests {
     }
 
     #[test]
-    fn update_prompt_confirm_selects_update() {
+    fn update_prompt_requires_explicit_update_selection() {
         let mut screen = new_prompt();
         screen.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
-        assert!(screen.is_done());
+        assert_eq!(screen.selection(), Some(UpdateSelection::NotNow));
+        let mut screen = new_prompt();
+        screen.handle_key(KeyEvent::new(KeyCode::Char('1'), KeyModifiers::NONE));
         assert_eq!(screen.selection(), Some(UpdateSelection::UpdateNow));
     }
 
     #[test]
     fn update_prompt_dismiss_option_leaves_prompt_in_normal_state() {
         let mut screen = new_prompt();
-        screen.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
         screen.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
         assert!(screen.is_done());
         assert_eq!(screen.selection(), Some(UpdateSelection::NotNow));
@@ -290,9 +287,7 @@ mod tests {
     #[test]
     fn update_prompt_dont_remind_selects_dismissal() {
         let mut screen = new_prompt();
-        screen.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
-        screen.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
-        screen.handle_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        screen.handle_key(KeyEvent::new(KeyCode::Char('3'), KeyModifiers::NONE));
         assert!(screen.is_done());
         assert_eq!(screen.selection(), Some(UpdateSelection::DontRemind));
     }
@@ -309,8 +304,8 @@ mod tests {
     fn update_prompt_navigation_wraps_between_entries() {
         let mut screen = new_prompt();
         screen.handle_key(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
-        assert_eq!(screen.highlighted, UpdateSelection::DontRemind);
-        screen.handle_key(KeyEvent::new(KeyCode::Down, KeyModifiers::NONE));
         assert_eq!(screen.highlighted, UpdateSelection::UpdateNow);
+        screen.handle_key(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+        assert_eq!(screen.highlighted, UpdateSelection::DontRemind);
     }
 }

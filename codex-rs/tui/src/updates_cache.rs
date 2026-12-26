@@ -17,6 +17,20 @@ pub(crate) struct VersionInfo {
 
 const VERSION_FILENAME: &str = "version.json";
 
+// Separate from the version cache so background refreshes cannot erase consent.
+const UPDATE_REMINDERS_DISABLED: &str = ".update-reminders-disabled";
+
+pub(crate) fn update_reminders_disabled(config: &Config) -> bool {
+    config.codex_home.join(UPDATE_REMINDERS_DISABLED).exists()
+}
+
+pub(crate) async fn disable_update_reminders(config: &Config) -> anyhow::Result<()> {
+    tokio::fs::create_dir_all(config.codex_home.as_path()).await?;
+    tokio::fs::write(config.codex_home.join(UPDATE_REMINDERS_DISABLED), b"disabled\n").await?;
+    Ok(())
+}
+
+
 pub(crate) fn version_filepath(config: &Config) -> PathBuf {
     config.codex_home.join(VERSION_FILENAME).into_path_buf()
 }
@@ -26,6 +40,7 @@ pub(crate) fn read_version_info(version_file: &Path) -> anyhow::Result<VersionIn
     Ok(serde_json::from_str(&contents)?)
 }
 
+#[cfg(test)]
 /// Persist a dismissal for the current latest version so we don't show
 /// the update popup again for this version.
 pub(crate) async fn dismiss_version(config: &Config, version: &str) -> anyhow::Result<()> {

@@ -1010,7 +1010,29 @@ fn run_legacy_macos_update() -> anyhow::Result<()> {
     Ok(())
 }
 
+// Explicit CLI updates also require an interactive confirmation. Never
+// interpret piped input as permission to install software.
+fn confirm_cli_update() -> anyhow::Result<bool> {
+    use std::io::IsTerminal as _;
+    use std::io::Write as _;
+
+    if !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
+        eprintln!("Update skipped: interactive confirmation is required.");
+        return Ok(false);
+    }
+    eprint!("Install the Codex update? Type yes to install [default: no]: ");
+    std::io::stderr().flush()?;
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    Ok(answer.trim() == "yes")
+}
+
 fn run_update_command() -> anyhow::Result<()> {
+    if !confirm_cli_update()? {
+        println!("Update skipped.");
+        return Ok(());
+    }
+
     #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
     if macos_needs_legacy_backport() {
         return run_legacy_macos_update();

@@ -1,101 +1,80 @@
-<p align="center"><strong>Codex CLI</strong> is a coding agent from OpenAI that runs locally on your computer.
-<p align="center">
-  <img src="https://github.com/openai/codex/blob/main/.github/codex-cli-splash.png" alt="Codex CLI splash" width="80%" />
-</p>
-</br>
-If you want Codex in your code editor (VS Code, Cursor, Windsurf), <a href="https://developers.openai.com/codex/ide">install in your IDE.</a>
-</br>If you want the desktop app experience, run <code>codex app</code> or visit <a href="https://chatgpt.com/codex?app-landing-page=true">the Codex App page</a>.
-</br>If you are looking for the <em>cloud-based agent</em> from OpenAI, <strong>Codex Web</strong>, go to <a href="https://chatgpt.com/codex">chatgpt.com/codex</a>.</p>
+<div align="center">
+
+<img src=".github/assets/ncode-banner.svg" alt="NCode Codex" width="100%">
+
+# NCode Codex
+
+**A personalized Codex CLI by gusinnow-arch**
+
+Terminal coding agent · Explicit update consent · Intel Mac backport
+
+[Features](#features) · [Build](#build) · [Updates](#updates) · [Security](#security) · [Credits](#credits)
+
+</div>
 
 ---
 
-## Quickstart
+## Overview
 
-### Installing and running Codex CLI
+NCode Codex is a personal fork of the Codex CLI. It builds on the
+[High Sierra backport by NightVibes33](https://github.com/NightVibes33/codex),
+which is based on [OpenAI Codex](https://github.com/openai/codex).
 
-### macOS 10.13 High Sierra (Intel backport)
+## Features
 
-This fork publishes an x86_64 build with a macOS 10.13 deployment target. On High Sierra, install or update it with:
+| Feature | Behavior |
+| --- | --- |
+| CLI identity | Displays `OpenAI Codex By gusinnow-arch` in the session header and status view |
+| Update consent | Shows an update prompt before installing |
+| Safe default | The default choice skips the update |
+| Reminder opt-out | Permanently disables update reminders until reset |
+| Manual update | `codex update` requires interactive confirmation |
+| High Sierra | Inherits the Intel macOS 10.13 backport build configuration |
 
-```shell
-curl -fsSL https://raw.githubusercontent.com/NightVibes33/codex/main/scripts/install-high-sierra.sh | sh
+## Build
+
+Install the Rust toolchain required by the repository and the platform build
+dependencies described in [the upstream build guide](docs/install.md).
+
+```bash
+cd codex-rs
+cargo build --locked -p codex-cli --bin codex
+./target/debug/codex --version
 ```
 
-The installer keeps the package under `~/.codex-high-sierra`, installs the `codex` launcher in `~/.local/bin`, and keeps `codex update` on the High Sierra-compatible release channel.
+For a release build, use `cargo build --locked --release -p codex-cli --bin codex`.
+The High Sierra build script is in `scripts/build-high-sierra.sh` and requires
+an Intel macOS build environment. A deployment target alone does not establish
+runtime compatibility. Test on a real macOS 10.13 machine before distributing.
 
+## Updates
 
-For the real OpenAI ChatGPT/Codex desktop app on Intel High Sierra:
+The interactive prompt offers **Установить**, **Не устанавливать**, and
+**Больше не спрашивать**. Manual `codex update` requires typing `yes` in a
+terminal. Noninteractive confirmation is rejected.
 
-```shell
-curl -fsSL https://raw.githubusercontent.com/NightVibes33/codex/main/scripts/install-chatgpt-high-sierra.sh | bash
-```
+The opt-out marker is `$CODEX_HOME/.update-reminders-disabled`, with
+`~/.codex` as the default home. Remove that marker to restore reminders.
+See [update policy](NCode-update-policy.md).
 
-The desktop installer reads OpenAI's official x64 appcast, downloads the current official ChatGPT/Codex app payload directly from OpenAI, and runs that payload on the final Electron 26 runtime line compatible with macOS 10.13. It installs to `~/Applications/ChatGPT.app`. On Intel macOS 10.13–12, `codex app` uses this compatibility installer instead of replacing it with the stock macOS-13+ desktop build.
+## Security
 
+This is an experimental source fork. No prebuilt NCode binary has been
+verified or released here. Inspect code and build dependencies before use.
+The inherited legacy updater can execute an installer hosted by NightVibes33
+after consent. Review that installer before approving an update. The separate
+ChatGPT desktop compatibility installer is inherited and has different security
+properties, including quarantine removal. It is not recommended here.
 
-Run the following on Mac or Linux to install Codex CLI:
+Never commit authentication files, API keys, or `~/.codex` data. Report
+security issues privately to the appropriate maintainer.
 
-```shell
-curl -fsSL https://chatgpt.com/codex/install.sh | sh
-```
+## Credits
 
-Run the following on Windows to install Codex CLI:
+Codex is created by OpenAI. The High Sierra backport is maintained by
+[NightVibes33](https://github.com/NightVibes33). NCode customization is by
+[gusinnow-arch](https://github.com/gusinnow-arch).
 
-```shell
-powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"
-```
-
-The standalone installers download from `https://releases.openai.com/codex` by default and fall back to GitHub Releases if a metadata or asset download is unavailable. To force GitHub Releases, set `CODEX_INSTALLER_USE_RELEASES_OPENAI_COM` to `false` (`0` and `no` are also accepted):
-
-```shell
-curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_INSTALLER_USE_RELEASES_OPENAI_COM=false sh
-```
-
-```powershell
-$env:CODEX_INSTALLER_USE_RELEASES_OPENAI_COM='false'; irm https://chatgpt.com/codex/install.ps1 | iex
-```
-
-Codex CLI can also be installed via the following package managers:
-
-```shell
-# Install using npm
-npm install -g @openai/codex
-```
-
-```shell
-# Install using Homebrew
-brew install --cask codex
-```
-
-Then simply run `codex` to get started.
-
-<details>
-<summary>You can also go to the <a href="https://github.com/openai/codex/releases/latest">latest GitHub Release</a> and download the appropriate binary for your platform.</summary>
-
-Each GitHub Release contains many executables, but in practice, you likely want one of these:
-
-- macOS
-  - Apple Silicon/arm64: `codex-aarch64-apple-darwin.tar.gz`
-  - x86_64 (older Mac hardware): `codex-x86_64-apple-darwin.tar.gz`
-- Linux
-  - x86_64: `codex-x86_64-unknown-linux-musl.tar.gz`
-  - arm64: `codex-aarch64-unknown-linux-musl.tar.gz`
-
-Each archive contains a single entry with the platform baked into the name (e.g., `codex-x86_64-unknown-linux-musl`), so you likely want to rename it to `codex` after extracting it.
-
-</details>
-
-### Using Codex with your ChatGPT plan
-
-Run `codex` and select **Sign in with ChatGPT**. We recommend signing into your ChatGPT account to use Codex as part of your Plus, Pro, Business, Edu, or Enterprise plan. [Learn more about what's included in your ChatGPT plan](https://help.openai.com/en/articles/11369540-codex-in-chatgpt).
-
-You can also use Codex with an API key, but this requires [additional setup](https://developers.openai.com/codex/auth#sign-in-with-an-api-key).
-
-## Docs
-
-- [**Codex Documentation**](https://developers.openai.com/codex)
-- [**Contributing**](./docs/contributing.md)
-- [**Installing & building**](./docs/install.md)
-- [**Open source fund**](./docs/open-source-fund.md)
-
-This repository is licensed under the [Apache-2.0 License](LICENSE).
+The original Apache-2.0 license and notices remain in [LICENSE](LICENSE) and
+[NOTICE](NOTICE). See [the inherited README](docs/UPSTREAM-README.md) for
+upstream documentation.
