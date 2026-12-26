@@ -9,10 +9,13 @@ permissions:
 jobs:
   build:
     runs-on: macos-26-intel
-    timeout-minutes: 360
+    timeout-minutes: 30
     env:
       MACOSX_DEPLOYMENT_TARGET: "10.13"
       CARGO_TERM_COLOR: always
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "0"
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "256"
       CARGO_NET_GIT_FETCH_WITH_CLI: "true"
       CARGO_HTTP_TIMEOUT: "120"
       CARGO_HTTP_LOW_SPEED_LIMIT: "1024"
