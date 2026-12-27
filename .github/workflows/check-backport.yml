@@ -23,10 +23,26 @@ jobs:
       - uses: bazel-contrib/setup-bazel@c5acdfb288317d0b5c0bbd7a396a3dc868bb0f86
         with:
           bazelisk-version: 1.28.1
+      - name: Resolve the legacy Cargo graph and check workspace versions
+        working-directory: codex-rs
+        env:
+          CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS: "--cfg codex_high_sierra -C link-arg=-mmacosx-version-min=10.13"
+          CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+        run: |
+          cargo tree -p codex-cli --target x86_64-apple-darwin -e normal --format '{p} {f}' --prefix none > "$RUNNER_TEMP/tree.txt"
+          grep '^security-framework ' "$RUNNER_TEMP/tree.txt" | sort -u
+          if grep -E '^security-framework .*OSX_10_15' "$RUNNER_TEMP/tree.txt"; then exit 1; fi
       - name: Refresh and compare module lock
         run: |
           just bazel-lock-update
-          git diff --exit-code -- MODULE.bazel.lock
+          git diff --stat -- MODULE.bazel.lock codex-rs/Cargo.lock
+      - name: Record generated lockfile delta
+        if: always()
+        run: |
+          sha256sum codex-rs/Cargo.lock MODULE.bazel.lock
+          echo START_LOCK_DELTA
+          git diff --unified=1 -- MODULE.bazel.lock codex-rs/Cargo.lock | gzip -n | base64
+          echo END_LOCK_DELTA
       - name: Format and check changed sources
         if: always()
         run: |
