@@ -1,5 +1,8 @@
-name: Publish High Sierra binary
+name: Publish High Sierra 0.1.1 preview
 on:
+  push:
+    branches: [release/high-sierra-0.1.1]
+    paths: ['.github/workflows/publish-high-sierra.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -7,16 +10,39 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_SHA: 5e66938b0113db443c4891890785fe2baebf8212
+      ARCHIVE: codex-high-sierra-x86_64.tar.gz
+      TAG: v0.1.1-preview
     steps:
-      - name: Download verified build artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify the exact High Sierra build and files
         run: |
-          gh run download 52005774206 --repo "${{ github.repository }}" --name codex-high-sierra-x86_64 --dir artifact
-          cd artifact
+          set -euo pipefail
+          test "$(gh run view 52086522702 --json headSha,conclusion --jq '.headSha + ":" + .conclusion')" = "$SOURCE_SHA:success"
+          gh run download 52086522702 --name codex-high-sierra-x86_64
+          echo "bc7c43e00aaf196b19a7f5169547f41479745b75ba32118efc6bbfa796f751a6  $ARCHIVE" | sha256sum -c -
           sha256sum -c SHA256SUMS
-      - name: Attach binary to existing release
-        env:
-          GH_TOKEN: ${{ github.token }}
+          tar -tzf "$ARCHIVE" > files.txt
+          for name in bin/codex codex-path/rg NCode.command; do
+            grep -Fx "codex-high-sierra-x86_64/$name" files.txt
+          done
+      - name: Publish new preview without replacing older files
         run: |
-          gh release upload v0.1.0-preview artifact/codex-high-sierra-x86_64.tar.gz artifact/SHA256SUMS --repo "${{ github.repository }}"
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          ## NCode Codex 0.155.1 · Intel x86_64
+
+          Download **codex-high-sierra-x86_64.tar.gz**, extract into a fresh folder and open **NCode.command** to choose a project. From Terminal, run `./bin/codex --version` inside the extracted folder.
+
+          - Removes mandatory imports of two macOS 10.15 APIs from the High Sierra build.
+          - Keeps regular Keychain access. Native biometric verification is unavailable in this package.
+          - Uses Tokio for local MCP process startup and bundles ripgrep 14.1.1.
+
+          The CLI passed version and help checks on an Intel Mac with newer macOS. System imports were checked against the 10.13 SDK. Launch on macOS 10.13.6 has not yet been confirmed. This is an unsigned preview.
+
+          [Build log](https://github.com/gusinnow-arch/NCode-Codex/actions/runs/52086522702)
+          NOTES
+          gh release create "$TAG" "$ARCHIVE" SHA256SUMS --target "$SOURCE_SHA" --prerelease --title "NCode Codex v0.1.1 Preview · High Sierra Intel" --notes-file notes.md
