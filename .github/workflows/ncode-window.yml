@@ -1,5 +1,6 @@
 name: NCode Intel window
 on:
+  workflow_dispatch:
   push:
     branches: [desktop/high-sierra-preview-01]
     paths: ['desktop/**', '.github/workflows/ncode-window.yml']
@@ -7,7 +8,7 @@ permissions:
   contents: read
 jobs:
   package:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
         with:
