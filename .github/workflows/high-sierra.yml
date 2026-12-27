@@ -8,6 +8,8 @@ on:
       - '.github/workflows/high-sierra.yml'
       - 'scripts/build-high-sierra.sh'
       - 'codex-rs/user-verification/**'
+      - 'codex-rs/rmcp-client/src/local_child.rs'
+      - 'scripts/high-sierra.command'
 
 permissions:
   contents: read
@@ -54,3 +56,31 @@ jobs:
             dist/high-sierra/codex-high-sierra-x86_64.tar.gz
             dist/high-sierra/SHA256SUMS
           if-no-files-found: error
+      - name: Report size and verify Intel imports
+        run: |
+          cd dist/high-sierra/codex-high-sierra-x86_64
+          for bin in bin/codex codex-path/rg; do
+            file "$bin"
+            echo "::group::System imports for $bin"
+            nm -arch x86_64 -um "$bin"
+            echo "::endgroup::"
+          done
+          cat ../SHA256SUMS
+  test-mcp:
+    runs-on: macos-26-intel
+    timeout-minutes: 35
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "10.13"
+      CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS: "--cfg codex_high_sierra -C link-arg=-mmacosx-version-min=10.13"
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.95.0
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just,cargo-nextest
+      - name: Test launching an MCP child in the requested directory
+        run: just test -p codex-rmcp-client --lib --target x86_64-apple-darwin legacy_spawn_honors_working_directory

@@ -43,6 +43,10 @@ requires a newer Keychain API and reports unavailable in this package. Requests
 that require that verification cannot be approved here. Modern builds retain
 the native provider.
 
+Double-click **NCode.command** in the extracted folder to pick a project in Finder.
+This launcher adds the bundled ripgrep to PATH for the session only. For Terminal
+use, run `/path/to/codex-high-sierra-x86_64/bin/codex` from your project directory.
+
 ## Features
 
 | Feature | Behavior |
@@ -52,7 +56,7 @@ the native provider.
 | Safe default | The default choice skips the update |
 | Reminder opt-out | Permanently disables update reminders until reset |
 | Manual update | `codex update` requires interactive confirmation |
-| High Sierra | Checks the 10.13 deployment target and rejects the newer Keychain import |
+| High Sierra | Checks the 10.13 deployment target and rejects newer Keychain and process imports |
 
 ## Build
 
@@ -61,11 +65,11 @@ dependencies described in [the upstream build guide](docs/install.md).
 
 ```bash
 cd codex-rs
-cargo build -p codex-cli --bin codex
+cargo build --locked -p codex-cli --bin codex
 ./target/debug/codex --version
 ```
 
-For a standard release build, use `cargo build --release -p codex-cli --bin codex`.
+For a standard release build, use `cargo build --locked --release -p codex-cli --bin codex`.
 The High Sierra build script is in `scripts/build-high-sierra.sh` and requires
 an Intel macOS build environment. Run `bash scripts/build-high-sierra.sh` from
 the repository root. A deployment target alone does not establish

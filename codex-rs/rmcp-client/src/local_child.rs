@@ -8,13 +8,16 @@ use std::process::Stdio;
 
 use tokio::process::Command;
 
-#[cfg(target_os = "macos")]
+// The native launcher imports posix_spawn_file_actions_addchdir_np (10.15+).
+// Tokio lets std fall back to fork/exec when the OS lacks that operation.
+
+#[cfg(all(target_os = "macos", not(codex_high_sierra)))]
 #[path = "macos_stdio.rs"]
 mod macos;
 
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(codex_high_sierra)))]
 pub(super) use macos::LocalChild;
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(not(target_os = "macos"), codex_high_sierra))]
 pub(super) use tokio::process::Child as LocalChild;
 
 pub(super) fn spawn(mut command: Command) -> io::Result<LocalChild> {
@@ -23,12 +26,30 @@ pub(super) fn spawn(mut command: Command) -> io::Result<LocalChild> {
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", not(codex_high_sierra)))]
     {
         LocalChild::spawn(command)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(any(not(target_os = "macos"), codex_high_sierra))]
     {
         command.spawn()
     }
+}
+
+#[cfg(all(test, target_os = "macos", codex_high_sierra))]
+#[tokio::test]
+async fn legacy_spawn_honors_working_directory() -> anyhow::Result<()> {
+    use pretty_assertions::assert_eq;
+
+    let dir = tempfile::tempdir()?;
+    std::os::unix::fs::symlink("/bin/pwd", dir.path().join("local tool"))?;
+    let mut command = Command::new("./local tool");
+    command.env_clear().current_dir(dir.path()).process_group(0);
+    let output = spawn(command)?.wait_with_output().await?;
+    assert!(output.status.success());
+    assert_eq!(
+        String::from_utf8(output.stdout)?.trim_end(),
+        dir.path().canonicalize()?.to_string_lossy()
+    );
+    Ok(())
 }

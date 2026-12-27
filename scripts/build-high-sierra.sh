@@ -19,7 +19,7 @@ rm -rf "$OUT" "$WORK"
 mkdir -p "$OUT" "$WORK"
 
 cd "$ROOT/codex-rs"
-cargo build --release --target "$TARGET" \
+cargo build --locked --release --target "$TARGET" \
   -p codex-cli --bin codex
 
 RG_ROOT="$WORK/rg-root"
@@ -30,6 +30,9 @@ mkdir -p "$PACKAGE/bin" "$PACKAGE/codex-path"
 cp "target/$TARGET/release/codex" "$PACKAGE/bin/codex"
 cp "$RG_ROOT/bin/rg" "$PACKAGE/codex-path/rg"
 chmod 0755 "$PACKAGE/bin/codex" "$PACKAGE/codex-path/rg"
+
+cp "$ROOT/scripts/high-sierra.command" "$PACKAGE/NCode.command"
+chmod 0755 "$PACKAGE/NCode.command"
 
 VERSION="$(awk -F'"' '/^version = / { print $2; exit }' Cargo.toml)"
 cat > "$PACKAGE/codex-package.json" <<EOF
@@ -67,8 +70,8 @@ for binary in "$PACKAGE/bin/codex" "$PACKAGE/codex-path/rg"; do
   verify_minos "$binary"
   # A modern build host exports newer APIs even with a 10.13 deployment target.
   nm -u "$binary" > "$WORK/imports.txt"
-  if grep -Eq '(^|[[:space:]])_kSecUseDataProtectionKeychain([[:space:]]|$)' "$WORK/imports.txt"; then
-    echo "error: $binary imports the macOS 10.15 Data Protection Keychain" >&2
+  if grep -Eq '(^|[[:space:]])_(kSecUseDataProtectionKeychain|posix_spawn_file_actions_addchdir_np)([[:space:]]|$)' "$WORK/imports.txt"; then
+    echo "error: $binary imports a macOS 10.15 Keychain or process API" >&2
     exit 1
   fi
   stat -f '%N: %z bytes' "$binary"
