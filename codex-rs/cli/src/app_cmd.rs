@@ -61,8 +61,7 @@ fn macos_needs_high_sierra_compat_app() -> bool {
 
 #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
 fn run_high_sierra_app(workspace: PathBuf) -> anyhow::Result<()> {
-    const INSTALLER_URL: &str =
-        "https://raw.githubusercontent.com/NightVibes33/codex/main/scripts/install-chatgpt-high-sierra.sh";
+    const INSTALLER_URL: &str = "https://raw.githubusercontent.com/NightVibes33/codex/main/scripts/install-chatgpt-high-sierra.sh";
 
     let install_base = std::env::var_os("CHATGPT_HIGH_SIERRA_INSTALL_BASE")
         .map(PathBuf::from)
@@ -79,7 +78,9 @@ fn run_high_sierra_app(workspace: PathBuf) -> anyhow::Result<()> {
             .arg(command)
             .status()?;
         if !status.success() {
-            anyhow::bail!("ChatGPT High Sierra compatibility installer failed with status {status}");
+            anyhow::bail!(
+                "ChatGPT High Sierra compatibility installer failed with status {status}"
+            );
         }
     }
 

@@ -26,10 +26,13 @@ pub(crate) fn update_reminders_disabled(config: &Config) -> bool {
 
 pub(crate) async fn disable_update_reminders(config: &Config) -> anyhow::Result<()> {
     tokio::fs::create_dir_all(config.codex_home.as_path()).await?;
-    tokio::fs::write(config.codex_home.join(UPDATE_REMINDERS_DISABLED), b"disabled\n").await?;
+    tokio::fs::write(
+        config.codex_home.join(UPDATE_REMINDERS_DISABLED),
+        b"disabled\n",
+    )
+    .await?;
     Ok(())
 }
-
 
 pub(crate) fn version_filepath(config: &Config) -> PathBuf {
     config.codex_home.join(VERSION_FILENAME).into_path_buf()

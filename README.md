@@ -24,11 +24,10 @@ which is based on [OpenAI Codex](https://github.com/openai/codex).
 
 **Intel Macs  ·  macOS 10.13.6  ·  Terminal**
 
-Use the **codex-high-sierra-x86_64** artifact from a successful
-[High Sierra build](https://github.com/gusinnow-arch/NCode-Codex/actions/workflows/high-sierra.yml)
-that includes the Keychain fix. The original `v0.1.0-preview` binary fails at startup
-on 10.13. Unzip the Actions download and open Terminal in the folder containing
-`SHA256SUMS`. Use a fresh folder to keep your old installation intact.
+[Download the Intel archive](https://github.com/gusinnow-arch/NCode-Codex/releases/download/v0.1.1-preview/codex-high-sierra-x86_64.tar.gz) · [SHA256SUMS](https://github.com/gusinnow-arch/NCode-Codex/releases/download/v0.1.1-preview/SHA256SUMS)
+
+Save both files in a fresh folder and open Terminal there. The original
+`v0.1.0-preview` binary fails at startup on 10.13. Use `v0.1.1-preview` or later.
 
 ```bash
 shasum -a 256 -c SHA256SUMS &&

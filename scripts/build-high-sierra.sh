@@ -23,7 +23,7 @@ cargo build --locked --release --target "$TARGET" \
   -p codex-cli --bin codex
 
 RG_ROOT="$WORK/rg-root"
-cargo install ripgrep --version 14.1.1 --locked --root "$RG_ROOT" --target "$TARGET"
+PATH="$RG_ROOT/bin:$PATH" cargo install ripgrep --version 14.1.1 --locked --root "$RG_ROOT" --target "$TARGET"
 
 PACKAGE="$OUT/codex-high-sierra-x86_64"
 mkdir -p "$PACKAGE/bin" "$PACKAGE/codex-path"
