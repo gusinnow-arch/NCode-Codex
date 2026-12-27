@@ -27,7 +27,10 @@ Run the read-only High Sierra candidate CI on the Intel runner,
 or use the build script from the repository root on an Intel Mac with the pinned Rust toolchain.
 Both the CLI and the Code Mode host must pass linking and import checks.
 Any unsupported biometric verification request fails closed; ordinary login
-and sandbox authorization must not be bypassed.
+and sandbox authorization must not be bypassed. The legacy package uses the
+existing silent seasonal recap backend and fails closed for the optional managed
+telemetry route requiring the modern Apple trust verifier. Ordinary TLS validation
+is not relaxed.
 
 The upstream V8 archive carries a newer deployment annotation. An executable
 header alone does **not** prove High Sierra compatibility. No binary deployment

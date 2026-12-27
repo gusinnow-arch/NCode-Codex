@@ -155,7 +155,7 @@ pub(super) async fn run(
     let mut outcome = Outcome::Cancelled;
     loop {
         let (film, samples, account) = {
-            let can_mute = cfg!(any(target_os = "macos", all(windows, target_env = "msvc")));
+            let can_mute = cfg!(any(all(target_os = "macos", not(codex_high_sierra)), all(windows, target_env = "msvc")));
             let mut start = Instant::now();
             let mut frames = tokio::time::interval(Duration::from_millis(100));
             frames.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);

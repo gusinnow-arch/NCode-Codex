@@ -59,7 +59,7 @@ enum TlsBackend {
     #[default]
     TransportDefault,
     Rustls,
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", not(codex_high_sierra)))]
     MacosRustls(Arc<rustls::ClientConfig>),
 }
 
@@ -111,7 +111,7 @@ impl HttpClientBuilder {
 
     /// Offer TLS 1.3 with Keychain validation. Configured CA bundles still take precedence
     /// when the shared client resolves the route.
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", not(codex_high_sierra)))]
     pub fn build_with_macos_rustls(
         mut self,
         factory: &HttpClientFactory,
@@ -128,6 +128,19 @@ impl HttpClientBuilder {
             crate::RouteAwareClientPool::with_builder(factory.clone(), route_class, self)
                 .into_client(),
         )
+    }
+
+    /// Managed telemetry requiring the modern platform verifier is unavailable
+    /// on High Sierra. Never retry this route with weaker TLS settings.
+    #[cfg(all(target_os = "macos", codex_high_sierra))]
+    pub fn build_with_macos_rustls(
+        self,
+        _factory: &HttpClientFactory,
+        _route_class: ClientRouteClass,
+    ) -> Result<HttpClient, rustls::Error> {
+        Err(rustls::Error::General(
+            "managed telemetry requires a newer macOS trust verifier".to_string(),
+        ))
     }
 
     /// Uses HTTP/2 for SDKs such as gRPC that require framed bidirectional bodies.
@@ -437,7 +450,7 @@ impl HttpClientBuilder {
                 .http2_keep_alive_timeout(timeout);
         }
         match self.tls_backend {
-            #[cfg(target_os = "macos")]
+            #[cfg(all(target_os = "macos", not(codex_high_sierra)))]
             TlsBackend::MacosRustls(config) => {
                 builder = builder.use_preconfigured_tls(Arc::unwrap_or_clone(config));
             }

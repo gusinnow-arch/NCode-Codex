@@ -17,9 +17,9 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::AbortOnDropHandle;
 
-#[cfg(any(target_os = "macos", all(windows, target_env = "msvc")))]
+#[cfg(any(all(target_os = "macos", not(codex_high_sierra)), all(windows, target_env = "msvc")))]
 mod audio;
-#[cfg(not(any(target_os = "macos", all(windows, target_env = "msvc"))))]
+#[cfg(not(any(all(target_os = "macos", not(codex_high_sierra)), all(windows, target_env = "msvc"))))]
 mod audio {
     //! Targets without a supported audio device backend play silently.
     pub(super) struct Audio;
@@ -41,7 +41,7 @@ mod film;
 mod history;
 mod ocean;
 mod player;
-#[cfg(any(target_os = "macos", all(windows, target_env = "msvc")))]
+#[cfg(any(all(target_os = "macos", not(codex_high_sierra)), all(windows, target_env = "msvc")))]
 mod score;
 #[cfg(test)]
 #[path = "recap_tests.rs"]
