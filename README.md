@@ -6,9 +6,9 @@
 
 **A personalized Codex CLI by gusinnow-arch**
 
-Terminal coding agent · Explicit update consent · Intel Mac backport
+Terminal coding agent &middot; Explicit update consent &middot; Intel Mac backport
 
-[High Sierra](#high-sierra) · [Features](#features) · [Build](#build) · [Updates](#updates) · [Security](#security) · [Credits](#credits)
+[High Sierra](#high-sierra) &middot; [Features](#features) &middot; [Build](#build) &middot; [Updates](#updates) &middot; [Security](#security) &middot; [Credits](#credits)
 
 </div>
 
@@ -22,9 +22,9 @@ which is based on [OpenAI Codex](https://github.com/openai/codex).
 
 ## High Sierra
 
-**Intel Macs  ·  macOS 10.13.6  ·  Terminal**
+**Intel Macs  &middot;  macOS 10.13.6  &middot;  Terminal**
 
-[Download the Intel archive](https://github.com/gusinnow-arch/NCode-Codex/releases/download/v0.1.1-preview/codex-high-sierra-x86_64.tar.gz) · [SHA256SUMS](https://github.com/gusinnow-arch/NCode-Codex/releases/download/v0.1.1-preview/SHA256SUMS)
+[Download the Intel archive](https://github.com/gusinnow-arch/NCode-Codex/releases/download/v0.1.1-preview/codex-high-sierra-x86_64.tar.gz) &middot; [SHA256SUMS](https://github.com/gusinnow-arch/NCode-Codex/releases/download/v0.1.1-preview/SHA256SUMS)
 
 Save both files in a fresh folder and open Terminal there. The original
 `v0.1.0-preview` binary fails at startup on 10.13. Use `v0.1.1-preview` or later.
@@ -76,8 +76,8 @@ runtime compatibility. Test on a real macOS 10.13 machine before distributing.
 
 ## Updates
 
-The interactive prompt offers **Установить**, **Не устанавливать**, and
-**Больше не спрашивать**. Manual `codex update` requires typing `yes` in a
+The interactive prompt offers **&#1059;&#1089;&#1090;&#1072;&#1085;&#1086;&#1074;&#1080;&#1090;&#1100;**, **&#1053;&#1077; &#1091;&#1089;&#1090;&#1072;&#1085;&#1072;&#1074;&#1083;&#1080;&#1074;&#1072;&#1090;&#1100;**, and
+**&#1041;&#1086;&#1083;&#1100;&#1096;&#1077; &#1085;&#1077; &#1089;&#1087;&#1088;&#1072;&#1096;&#1080;&#1074;&#1072;&#1090;&#1100;**. Manual `codex update` requires typing `yes` in a
 terminal. Noninteractive confirmation is rejected.
 
 The opt-out marker is `$CODEX_HOME/.update-reminders-disabled`, with
