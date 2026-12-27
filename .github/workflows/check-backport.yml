@@ -1,35 +1,25 @@
-name: Check Intel executable imports
+name: Trace macOS process dependencies
 on:
   push:
     branches: [fix/high-sierra-keychain]
     paths: ['.github/workflows/check-backport.yml']
 permissions:
-  actions: read
   contents: read
 jobs:
   verify:
-    runs-on: macos-26-intel
-    timeout-minutes: 8
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
-          name: codex-high-sierra-x86_64
-          github-token: ${{ github.token }}
-          run-id: 52005774206
-      - name: Inspect x86_64 imports without executing the program
+          persist-credentials: false
+      - name: Locate direct uses of the newer spawn function
+        working-directory: codex-rs
+        env:
+          CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS: "--cfg codex_high_sierra -C link-arg=-mmacosx-version-min=10.13"
+          CARGO_NET_GIT_FETCH_WITH_CLI: "true"
         run: |
-          shasum -a 256 -c SHA256SUMS
-          cat SHA256SUMS
-          tar -xzf codex-high-sierra-x86_64.tar.gz
-          cd codex-high-sierra-x86_64
-          for bin in bin/codex codex-path/rg; do
-            file "$bin"
-            stat -f '%N: %z bytes' "$bin"
-            otool -L "$bin"
-            nm -arch x86_64 -um "$bin" > imports.txt
-            wc -l imports.txt
-            echo "BEGIN_IMPORTS $bin"
-            gzip -c imports.txt | base64 | fold -w 100
-            echo
-            echo "END_IMPORTS"
-          done
+          cargo tree -p codex-cli --target x86_64-apple-darwin -e normal --format '{p} {f}' --prefix none > "$RUNNER_TEMP/tree.txt"
+          git grep -n -E 'addchdir|posix_spawn' -- '*.rs' '*.c' '*.cpp' | cut -c1-180 || true
+          grep -rEn --include='*.rs' --include='*.c' --include='*.cc' 'posix_spawn_file_actions_addchdir' ~/.cargo/registry/src ~/.cargo/git/checkouts | cut -c1-240 || true
+          grep -E '^(nix|rustix|portable-pty|tokio |process-wrap|sysinfo) ' "$RUNNER_TEMP/tree.txt" | sort -u
