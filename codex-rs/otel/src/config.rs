@@ -19,8 +19,12 @@ pub(crate) fn resolve_exporter(exporter: &OtelExporter) -> OtelExporter {
             // Keep the built-in Statsig default off in debug builds so
             // incremental local development and test runs do not emit
             // best-effort OTEL traffic unless a test or binary opts into an
-            // explicit exporter configuration.
-            if cfg!(debug_assertions) {
+            // explicit exporter configuration. High Sierra also lacks the
+            // modern platform verifier required by managed built-in analytics.
+            // Disable this optional exporter rather than weakening TLS or
+            // aborting app-server startup. Explicit user/managed OTLP collectors
+            // remain unaffected.
+            if cfg!(debug_assertions) || cfg!(all(target_os = "macos", codex_high_sierra)) {
                 return OtelExporter::None;
             }
 
@@ -145,10 +149,32 @@ mod tests {
     use super::resolve_exporter;
 
     #[test]
+    #[cfg(debug_assertions)]
     fn statsig_default_metrics_exporter_is_disabled_in_debug_builds() {
         assert!(matches!(
             resolve_exporter(&OtelExporter::Statsig),
             OtelExporter::None
+        ));
+    }
+
+    #[cfg(all(target_os = "macos", codex_high_sierra))]
+    #[test]
+    fn high_sierra_disables_builtin_analytics_not_explicit_otlp() {
+        assert!(matches!(
+            resolve_exporter(&OtelExporter::Statsig),
+            OtelExporter::None
+        ));
+        let endpoint = "https://collector.example/v1/metrics".to_string();
+        let explicit = OtelExporter::OtlpHttp {
+            endpoint: endpoint.clone(),
+            auth: None,
+            headers: Default::default(),
+            protocol: super::OtelHttpProtocol::Json,
+            tls: None,
+        };
+        assert!(matches!(
+            resolve_exporter(&explicit),
+            OtelExporter::OtlpHttp { endpoint: resolved, .. } if resolved == endpoint
         ));
     }
 }

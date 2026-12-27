@@ -6,12 +6,17 @@ set -euo pipefail
 fail() { printf 'Ошибка: %s\n' "$*" >&2; exit 1; }
 path_line='case ":$PATH:" in *":$HOME/Applications/NCode-Codex/commands:"*) ;; *) export PATH="$HOME/Applications/NCode-Codex/commands:$PATH";; esac'
 app="$HOME/Applications/NCode-Codex"
+script_dir="$(cd -- "$(dirname -- "$0")" && pwd -P)"
 [ "$#" -le 1 ] || fail "Укажи одну папку: bash Install-NCode.command '/путь/к/папке'"
 if [ "$#" -eq 1 ]; then
   src="$1"
+elif [ -f "$script_dir/bin/codex" ] && [ -f "$script_dir/codex-package.json" ]; then
+  # The packaged installer sits beside bin/codex. Never confuse that fresh
+  # package with an older extracted copy in ~/Downloads.
+  src="$script_dir"
 else
   src=""
-  for candidate in "$HOME/Downloads/codex-high-sierra-x86_64" "$HOME/Downloads/NCode-Codex" "$(cd -- "$(dirname -- "$0")" && pwd -P)/codex-high-sierra-x86_64"; do
+  for candidate in "$HOME/Downloads/codex-high-sierra-x86_64" "$HOME/Downloads/NCode-Codex" "$script_dir/codex-high-sierra-x86_64"; do
     if [ -f "$candidate/bin/codex" ] && [ -f "$candidate/codex-package.json" ]; then
       real="$(cd -- "$candidate" && pwd -P)"
       if [ -n "$src" ] && [ "$src" != "$real" ]; then
@@ -25,13 +30,31 @@ fi
 [ -d "$src" ] || fail "Папка не существует: $src"
 src="$(cd -- "$src" && pwd -P)"
 [ -f "$src/bin/codex" ] && [ -f "$src/codex-package.json" ] || fail "Это не распакованный NCode: нужны bin/codex и codex-package.json."
-[ -f "$src/codex-path/rg" ] || fail "В архиве отсутствует codex-path/rg"
-[ -x "$src/bin/codex" ] && [ -x "$src/codex-path/rg" ] || fail "Файлы из архива должны иметь право запуска."
+# Reject mixed extraction trees before executing anything. This manifest checks
+# the five files from the build; the public release ZIP checksum authenticates
+# the downloaded archive separately.
+for binary in bin/codex bin/codex-code-mode-host bin/codex-exec-server bin/codex-responses-api-proxy codex-path/rg; do
+  [ -f "$src/$binary" ] && [ ! -L "$src/$binary" ] && [ -x "$src/$binary" ] || fail "Неполный пакет: $binary"
+done
+manifest="$src/BIN-SHA256SUMS"
+[ -f "$manifest" ] && [ ! -L "$manifest" ] || fail "Нет контрольных сумм BIN-SHA256SUMS. Распакуй новый ZIP в пустую папку."
+/usr/bin/awk '
+  BEGIN {
+    allowed["bin/codex"]; allowed["bin/codex-code-mode-host"];
+    allowed["bin/codex-exec-server"]; allowed["bin/codex-responses-api-proxy"];
+    allowed["codex-path/rg"];
+  }
+  NF != 2 || length($1) != 64 || $1 !~ /^[[:xdigit:]]+$/ || !($2 in allowed) || seen[$2]++ { bad=1 }
+  END { if (bad || NR != 5) exit 1 }
+' "$manifest" || fail "Неверный формат BIN-SHA256SUMS. Распакуй новый ZIP."
+(cd "$src" && /usr/bin/shasum -a 256 -c BIN-SHA256SUMS) || fail "Контрольные суммы не совпадают. Распакуй новый ZIP в пустую папку."
 if [ "$(uname -s)" = Darwin ]; then
   [ "$(uname -m)" = x86_64 ] || fail "Этот архив предназначен для Intel Mac."
 fi
 printf 'Проверка версии перед переносом: '
-"$src/bin/codex" --version || fail "Этот бинарник не запускается. Файлы не перемещены."
+version="$("$src/bin/codex" --version)" || fail "Этот бинарник не запускается. Файлы не перемещены."
+printf '%s\n' "$version"
+[ "$version" = 'codex-cli 0.180.0' ] || fail "Не та версия: ожидалась codex-cli 0.180.0. Файлы не перемещены."
 "$src/codex-path/rg" --version >/dev/null || fail "bundled ripgrep не запускается."
 mkdir -p "$HOME/Applications"
 [ ! -L "$app" ] || fail "$app является символической ссылкой. Установка остановлена."

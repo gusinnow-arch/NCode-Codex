@@ -75,7 +75,12 @@ pub async fn update_from_cli(
             .ok()
             .map(|info| info.app_server_version),
         managed_codex_path,
-        message: "The CLI package is selected and pinned. Run `codex app-server daemon update` to return to production updates.".to_string(),
+        message: if cfg!(codex_high_sierra) {
+            "The compatible CLI package is selected and pinned. Upstream daemon updates are disabled on High Sierra."
+        } else {
+            "The CLI package is selected and pinned. Run `codex app-server daemon update` to return to production updates."
+        }
+        .to_string(),
     }))
 }
 
@@ -387,7 +392,8 @@ async fn prepare_from_package(
     let release = release.canonicalize()?;
     let standalone = home.join("packages/standalone");
     let canonical_source = source.canonicalize()?;
-    let follows_latest = mode == InstallMode::Missing
+    let follows_latest = !cfg!(codex_high_sierra)
+        && mode == InstallMode::Missing
         && stable
         && (standalone.join("current").canonicalize().ok().as_deref()
             != Some(canonical_source.as_path())

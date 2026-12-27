@@ -144,6 +144,9 @@ const CHECK_REQUEST: &[u8; 7] = b"check?\n";
 /// Ensure the managed updater is running and ask it to advance its first scheduled check.
 /// Shutdown cancels waits but lets an in-progress launch finish publishing its PID.
 pub async fn request_background_update_check(shutdown: impl Future<Output = ()>) -> Result<()> {
+    if cfg!(codex_high_sierra) {
+        return Ok(());
+    }
     request_background_update_check_for(&Daemon::from_environment()?, shutdown).await
 }
 

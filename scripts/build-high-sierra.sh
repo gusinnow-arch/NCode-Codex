@@ -16,6 +16,8 @@ trap 'rm -rf "$WORK"' EXIT
 # Build the real 10.13 ABI compatibility objects before linking. No binary patching.
 # Cargo splits target-specific RUSTFLAGS on spaces; refuse an ambiguous temp path.
 case "$WORK" in *[[:space:]]*) echo 'Temporary path must not contain whitespace' >&2; exit 2;; esac
+bash "$ROOT/scripts/test-install-ncode.sh"
+python3 "$ROOT/scripts/high-sierra-runtime/test-macho.py"
 bash "$ROOT/scripts/high-sierra-runtime/build-objects.sh" "$WORK"
 export CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS="--cfg codex_high_sierra --check-cfg=cfg(codex_high_sierra) -C link-arg=-mmacosx-version-min=10.13 -C link-arg=$WORK/ncode-stack-probe.o -C link-arg=$WORK/ncode-aligned-alloc.o"
 
@@ -34,6 +36,8 @@ cargo install --locked --version 14.1.1 --root "$WORK/rg" --target "$TARGET" rip
 install -m 755 "$WORK/rg/bin/rg" "$PKG/codex-path/rg"
 shopt -s nullglob
 binaries=("$PKG"/bin/* "$PKG"/codex-path/rg)
+# Bind the installer to the exact verified binaries in this package.
+(cd "$PKG" && /usr/bin/shasum -a 256 bin/codex bin/codex-code-mode-host bin/codex-exec-server bin/codex-responses-api-proxy codex-path/rg > BIN-SHA256SUMS)
 python3 "$ROOT/scripts/verify-high-sierra-macho.py" "${binaries[@]}" | tee "$OUT/macho-report.txt"
 for bin in "${binaries[@]}"; do echo "=== ${bin##*/} ==="; otool -L "$bin"; nm -m -u "$bin"; done > "$OUT/dynamic-imports.txt"
 "$PKG/bin/codex" --version | tee "$OUT/engine-version.txt"
@@ -44,6 +48,7 @@ python3 "$ROOT/scripts/check-model-catalog.py" --binary "$PKG/bin/codex" | tee "
 "$PKG/codex-path/rg" --version
 # No test writes to personal CODEX_HOME or calls a live model. These exercise
 # fail-closed verification, child cwd/descriptor policy and real JS tool callbacks.
+cargo test --locked --release --target "$TARGET" -p codex-otel --lib high_sierra_
 cargo test --locked --release --target "$TARGET" -p codex-user-verification --lib unavailable_provider_never_approves_a_challenge
 cargo test --locked --release --target "$TARGET" -p codex-utils-pty --lib native_launch_can_reject_executable_text_without_shell_fallback
 cargo test --locked --release --target "$TARGET" -p codex-utils-pty --lib socket_stdin_preserves_bidirectional_io_and_custom_argv0
@@ -55,5 +60,6 @@ cp "$ROOT/scripts/high-sierra-runtime/LICENSE-LLVM.txt" "$PKG/"
 [[ ! -f "$ROOT/scripts/install-ncode.command" ]] || install -m 755 "$ROOT/scripts/install-ncode.command" "$PKG/Install-NCode.command"
 printf '{"layoutVersion":1,"version":"%s","target":"%s","variant":"codex","entrypoint":"bin/codex","resourcesDir":"codex-resources","pathDir":"codex-path"}\n' "$version" "$TARGET" > "$PKG/codex-package.json"
 cp "$OUT/macho-report.txt" "$PKG/BUILD-INFO.txt"
+bash "$ROOT/scripts/check-high-sierra-daemon.sh" "$PKG" | tee "$OUT/daemon-report.txt"
 (cd "$WORK" && tar -czf "$OUT/codex-high-sierra-x86_64.tar.gz" codex-high-sierra-x86_64)
 (cd "$OUT" && shasum -a 256 codex-high-sierra-x86_64.tar.gz > SHA256SUMS && shasum -a 256 -c SHA256SUMS)

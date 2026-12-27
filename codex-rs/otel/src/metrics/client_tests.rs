@@ -13,7 +13,7 @@ use opentelemetry_sdk::metrics::data::ScopeMetrics;
 use opentelemetry_sdk::metrics::data::SumDataPoint;
 use pretty_assertions::assert_eq;
 
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(codex_high_sierra)))]
 #[tokio::test]
 async fn managed_statsig_offers_tls_13_and_warns_once()
 -> std::result::Result<(), Box<dyn std::error::Error>> {

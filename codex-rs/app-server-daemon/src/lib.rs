@@ -54,6 +54,8 @@ use telemetry::StartError;
 use telemetry::StartFailure;
 use tokio::time::sleep;
 
+const HIGH_SIERRA_UPDATE_GUIDANCE: &str =
+    "NCode High Sierra: install a compatible release manually, then run `codex app-server daemon update --from-cli` to pin it.";
 const START_POLL_INTERVAL: Duration = Duration::from_millis(50);
 // An older updater can pass background policy to a replacement daemon, so retain
 // the longer readiness allowance during upgrades on macOS. On Linux, a cold
@@ -303,6 +305,8 @@ pub async fn run_pid_update_loop(
     restore_release: Option<String>,
 ) -> Result<()> {
     ensure_supported_platform()?;
+    // Never let the upstream updater install an unsupported stock binary.
+    anyhow::ensure!(!cfg!(codex_high_sierra), "{HIGH_SIERRA_UPDATE_GUIDANCE}");
     #[cfg(windows)]
     backend::windows::ensure_not_elevated()?;
     update_loop::run(http_client_factory, restore_release).await
@@ -331,6 +335,7 @@ pub async fn update(
     http_client_factory: codex_http_client::HttpClientFactory,
 ) -> Result<UpdateOutput> {
     ensure_supported_platform()?;
+    anyhow::ensure!(!cfg!(codex_high_sierra), "{HIGH_SIERRA_UPDATE_GUIDANCE}");
     #[cfg(windows)]
     backend::windows::ensure_not_elevated()?;
     let daemon = Daemon::from_environment()?;
@@ -1041,6 +1046,12 @@ impl Daemon {
 
     async fn ensure_managed_updater(&self, settings: &DaemonSettings) -> Result<bool> {
         let updater = backend::pid_update_loop_backend(self.backend_paths(settings));
+        if cfg!(codex_high_sierra) {
+            // An earlier daemon install may already have launched the upstream
+            // updater. Stop it without interrupting the managed app-server.
+            updater.stop().await?;
+            return Ok(false);
+        }
         // On a policy read error leave the worker alive. Its scheduled check
         // retries policy loading before it can install anything.
         if !settings.auto_update_enabled || !crate::update_policy::allowed(self).await? {

@@ -972,6 +972,60 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(all(target_os = "macos", codex_high_sierra))]
+    #[tokio::test]
+    async fn high_sierra_managed_statsig_is_optional() -> Result<(), Box<dyn Error>> {
+        let controller = codex_http_client::NetworkPolicyController::default();
+        let policy = controller.policy();
+        assert!(controller.publish(
+            policy.revision(),
+            codex_http_client::DestinationPolicy::Restricted {
+                allowed_hosts: ["collector.example".to_owned()].into(),
+            },
+        ));
+        assert!(policy.is_managed());
+        let mut settings = test_otel_settings();
+        settings.http_client_factory =
+            HttpClientFactory::new(OutboundProxyPolicy::ReqwestDefault).with_network_policy(policy);
+        settings.metrics_exporter = OtelExporter::Statsig;
+
+        // Test the production startup path. Failed metrics initialization must
+        // not block the app-server, and no TLS downgrade is attempted.
+        let provider = OtelProvider::try_new_for_process(&settings)?;
+        assert!(provider.is_none());
+
+        // The unavailable platform-verifier route still fails closed.
+        let strict_client = codex_http_client::HttpClientBuilder::new().build_with_macos_rustls(
+            &settings.http_client_factory,
+            codex_http_client::ClientRouteClass::Other,
+        );
+        assert!(strict_client.is_err());
+
+        // Explicit OTLP still validates TLS instead of silently disabling
+        // a configured collector when its mTLS configuration is invalid.
+        settings.metrics_exporter = OtelExporter::OtlpHttp {
+            endpoint: "https://collector.example/v1/metrics".to_string(),
+            headers: Default::default(),
+            auth: None,
+            protocol: OtelHttpProtocol::Json,
+            tls: Some(crate::config::OtelTlsConfig {
+                client_private_key: Some(
+                    codex_utils_absolute_path::AbsolutePathBuf::try_from("/nonexistent.key")?,
+                ),
+                ..Default::default()
+            }),
+        };
+        let error = match OtelProvider::try_new_for_process(&settings) {
+            Err(error) => error,
+            Ok(_) => panic!("invalid explicit OTLP unexpectedly succeeded"),
+        };
+        assert!(
+            error.to_string().contains("client_certificate and client_private_key must both be provided for mTLS"),
+            "{error}"
+        );
+        Ok(())
+    }
+
     #[test]
     fn restricted_providers_reject_unsupported_signals() {
         let mut settings = test_otel_settings();

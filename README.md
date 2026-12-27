@@ -39,6 +39,35 @@ login, model discovery, selecting an entitled model, a simple Code Mode tool
 call with normal permissions, and a working-directory/sandbox test. The candidate
 must not replace the known working user installation until those checks pass.
 
+## Launch repair for High Sierra
+
+A loader error for `_kSecUseDataProtectionKeychain` occurs before the Rust program
+starts. No command-line option can repair that binary. The original verified
+0.180.0 ZIP does not import this symbol; an older mixed extraction may have been
+selected. Unpack the newly downloaded ZIP and its inner tarball into a separate
+empty directory. Do not copy it over a previous extraction. The new installer
+prefers its own package and checks all five binary SHA-256 values before running.
+
+The legacy build disables the unsupported optional built-in Statsig metrics
+exporter, leaving explicit collector policies, TLS and authentication unchanged.
+It also prevents upstream daemon auto-updates from replacing the legacy package.
+After the actual executable starts, explicitly choose the compatible daemon:
+
+```bash
+./bin/codex --version
+./bin/codex app-server daemon update --from-cli
+./bin/codex app-server daemon start
+./bin/codex app-server daemon version
+```
+
+As a temporary test with a working binary only (not a dyld workaround):
+
+```bash
+./bin/codex -c 'otel.metrics_exporter="none"' --no-daemon
+```
+
+No credentials or existing ~/.codex configuration need to be removed.
+
 ## Installation once a compatible archive is verified
 
 Unpack the archive into Downloads and run the included installer:

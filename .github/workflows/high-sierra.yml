@@ -1,8 +1,8 @@
-name: NCode 0.180.0 Intel High Sierra candidate
+name: NCode 0.180.0 Intel High Sierra launch fix
 on:
   workflow_dispatch:
   push:
-    branches: ['fix/high-sierra-0180']
+    branches: ['fix/high-sierra-0180-launch']
     paths:
       - '.github/workflows/high-sierra.yml'
       - 'scripts/*high-sierra*'
@@ -41,11 +41,41 @@ jobs:
         run: python3 .github/scripts/prebuilt_v8_source.py
       - name: Build, inspect Mach-O, and exercise the real CLI and V8 host
         run: bash scripts/build-high-sierra.sh
-      - name: Upload candidate and verification data (no release publication)
+      - name: Upload tested launch fix and verification data
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
-          name: ncode-0.180.0-high-sierra-x86_64-candidate
+          name: ncode-0.180.0-high-sierra-x86_64-launch-fix
           path: dist/high-sierra/
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+  publish:
+    needs: build
+    if: github.repository == 'gusinnow-arch/NCode-Codex' && github.ref == 'refs/heads/fix/high-sierra-0180-launch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ncode-0.180.0-high-sierra-x86_64-launch-fix
+          path: release
+      - name: Publish new complete archive after all smoke tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum -c SHA256SUMS
+          grep -Fq 'PASS: fixed package pinned, managed daemon socket ready' daemon-report.txt
+          grep -Fq 'PASS: upstream daemon update refused' daemon-report.txt
+          tag=v0.180.0-high-sierra.1
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2; exit 1
+          fi
+          zip -0 NCode-Codex-0.180.0-HighSierra-x86_64-hotfix1.zip codex-high-sierra-x86_64.tar.gz SHA256SUMS engine-version.txt catalog-report.txt macho-report.txt dynamic-imports.txt daemon-report.txt
+          unzip -tq NCode-Codex-0.180.0-HighSierra-x86_64-hotfix1.zip
+          sha256sum NCode-Codex-0.180.0-HighSierra-x86_64-hotfix1.zip > SHA256.txt
+          sha256sum -c SHA256.txt
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "NCode Codex 0.180.0 · High Sierra launch fix 1" --notes "Fixes stale unpacked-package selection, verifies all five binary checksums before installation, disables only unsupported built-in Statsig telemetry on legacy macOS, and keeps daemon updates pinned to compatible local packages. Explicit OTLP, normal TLS and authentication security are not weakened. Native Intel macOS CI verifies launch, binding imports, managed daemon readiness and original V8 smoke; real 10.13 runtime and live account model use require user testing. Separate from NCode GUI. Unpack ZIP and tar.gz into a new directory, run Install-NCode.command, then use codex app-server daemon update --from-cli to pin the compatible daemon." NCode-Codex-0.180.0-HighSierra-x86_64-hotfix1.zip codex-high-sierra-x86_64.tar.gz SHA256.txt SHA256SUMS
