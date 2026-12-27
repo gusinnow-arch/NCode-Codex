@@ -883,7 +883,31 @@ fn resolve_windows_update_command_from_path(
         .ok_or_else(|| anyhow::anyhow!("could not find update command `{command}` on PATH"))
 }
 
+// Only a deliberate interactive choice may start the standard upstream updater.
+fn confirm_cli_update() -> anyhow::Result<bool> {
+    use std::io::IsTerminal as _;
+    use std::io::Write as _;
+
+    if !std::io::stdin().is_terminal() || !std::io::stderr().is_terminal() {
+        return Ok(false);
+    }
+    eprint!("Install the Codex update? Type yes to install [default: no]: ");
+    std::io::stderr().flush()?;
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    Ok(answer.trim() == "yes")
+}
+
 async fn run_update_command(root_config_overrides: &CliConfigOverrides) -> anyhow::Result<()> {
+    // An ordinary upstream binary is not a suitable upgrade for this backport.
+    if cfg!(codex_high_sierra) {
+        anyhow::bail!("NCode High Sierra: install a compatible release manually: https://github.com/gusinnow-arch/NCode-Codex/releases");
+    }
+    if !confirm_cli_update()? {
+        eprintln!("Update skipped: explicit interactive consent is required.");
+        return Ok(());
+    }
+
     #[cfg(debug_assertions)]
     {
         let _ = root_config_overrides;

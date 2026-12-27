@@ -37,12 +37,23 @@ const POSIX_SPAWN_SETSID: libc::c_int = 0x0400;
 
 // Available since macOS 10.15 and in Rust's bundled musl. Older glibc needs
 // runtime detection so this optimization does not raise our minimum libc version.
-#[cfg(any(target_os = "macos", target_env = "musl"))]
+#[cfg(any(
+    all(target_os = "macos", not(codex_high_sierra)),
+    target_env = "musl"
+))]
 unsafe extern "C" {
     fn posix_spawn_file_actions_addchdir_np(
         actions: *mut libc::posix_spawn_file_actions_t,
         path: *const libc::c_char,
     ) -> libc::c_int;
+}
+
+// Available in libpthread since macOS 10.12. A child created by Darwin's
+// posix_spawn inherits the calling thread's directory. Keep this override on a
+// fresh thread, never the process or a reusable async runtime thread.
+#[cfg(all(target_os = "macos", codex_high_sierra))]
+unsafe extern "C" {
+    fn pthread_chdir_np(dir: *const libc::c_char) -> libc::c_int;
 }
 
 /// Owns a child PID until reaping, so cancellation cannot lose or reuse it.
@@ -59,6 +70,26 @@ impl NativeChild {
     /// Returns `Ok(None)` when native setup is unsupported or execution needs the
     /// caller's compatibility fallback.
     pub(crate) fn spawn(request: &crate::Command) -> io::Result<Option<crate::Child>> {
+        #[cfg(all(target_os = "macos", codex_high_sierra))]
+        if let Some(dir) = request.inner.as_std().get_current_dir() {
+            let cwd = c_string(dir.as_os_str())?;
+            let runtime = tokio::runtime::Handle::try_current().map_err(io::Error::other)?;
+            return std::thread::scope(|scope| {
+                let thread = std::thread::Builder::new().spawn_scoped(scope, move || {
+                    let _entered = runtime.enter();
+                    // SAFETY: cwd remains valid through this synchronous call;
+                    // only this new thread's directory changes and the OS resets
+                    // it on thread exit, including errors and panics.
+                    cvt_errno(unsafe { pthread_chdir_np(cwd.as_ptr()) })?;
+                    Self::spawn_native(request)
+                })?;
+                thread.join().map_err(|_| io::Error::other("native spawn thread panicked"))?
+            });
+        }
+        Self::spawn_native(request)
+    }
+
+    fn spawn_native(request: &crate::Command) -> io::Result<Option<crate::Child>> {
         #[cfg(target_os = "linux")]
         if request.descriptor_policy != crate::DescriptorPolicy::Inherit {
             return Ok(None);
@@ -99,6 +130,7 @@ impl NativeChild {
             .map(|entry| entry.as_ptr().cast_mut())
             .chain(std::iter::once(ptr::null_mut()))
             .collect::<Vec<_>>();
+        #[cfg(not(all(target_os = "macos", codex_high_sierra)))]
         let cwd = command
             .get_current_dir()
             .map(|cwd| c_string(cwd.as_os_str()))
@@ -132,7 +164,10 @@ impl NativeChild {
                 >(symbol)
             }
         };
-        #[cfg(any(target_os = "macos", target_env = "musl"))]
+        #[cfg(any(
+            all(target_os = "macos", not(codex_high_sierra)),
+            target_env = "musl"
+        ))]
         let addchdir = posix_spawn_file_actions_addchdir_np;
 
         // Subscribe before spawning so a child that exits immediately cannot be missed.
@@ -174,6 +209,7 @@ impl NativeChild {
         // SAFETY: All C strings and pipe descriptors outlive this synchronous
         // spawn. The initialized action/attribute objects are destroyed by RAII.
         let result = unsafe {
+            #[cfg(not(all(target_os = "macos", codex_high_sierra)))]
             if let Some(cwd) = &cwd {
                 cvt(addchdir(&mut actions.0, cwd.as_ptr()))?;
             }
