@@ -1,0 +1,53 @@
+name: Verify Intel warning fixes
+on:
+  push:
+    branches: [ci/verify-intel-warnings]
+    paths: ['.github/workflows/verify-intel-warnings.yml']
+permissions:
+  contents: read
+jobs:
+  codespell:
+    uses: ./.github/workflows/codespell.yml
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: facebook/install-dotslash@1e4e7b3e07eaca387acb98f1d4720e0bee8dbb6a
+      - uses: taiki-e/install-action@44c6d64aa62cd779e873306675c7a58e86d6d532
+        with:
+          tool: just@1.51.0,cargo-shear@1.11.2
+      - uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b
+        with:
+          version: "0.11.3"
+      - name: Check manifests
+        run: python3 .github/scripts/verify_cargo_workspace_manifests.py
+      - name: Validate formatting
+        working-directory: codex-rs
+        run: |
+          just fmt
+          git diff --exit-code -- '*.rs'
+      - name: Check dependency use
+        if: always()
+        working-directory: codex-rs
+        run: cargo shear --deny-warnings
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@44c6d64aa62cd779e873306675c7a58e86d6d532
+        with:
+          tool: just@1.51.0,cargo-nextest
+      - name: Check debug configuration override and cloud tasks
+        run: just test -p codex-app-server -p codex-cloud-tasks --lib debug_test_user_config_file_overrides_loader_path
+      - name: Check release configuration
+        working-directory: codex-rs
+        run: cargo check --locked --release -p codex-app-server -p codex-cloud-tasks --lib
