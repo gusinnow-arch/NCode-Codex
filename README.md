@@ -1,76 +1,68 @@
 <div align="center">
-<img src=".github/assets/ncode-banner.svg" alt="NCode Codex" width="100%">
 
-# NCode Codex — 0.180.0 High Sierra candidate
+<img src="NCode-Desktop/Resources/NCode.png" width="116" alt="NCode icon">
 
-**Personal Codex CLI fork by gusinnow-arch** · Intel x86_64 · Rust
+# Codex NCode
+
+### Native Codex for your Mac.
+
+**A focused workspace for coding with Codex CLI, built with AppKit.**
+
+![macOS 10.13 target](https://img.shields.io/badge/macOS-10.13%2B-24272c?style=flat-square&logo=apple)
+![Intel x86_64](https://img.shields.io/badge/Intel-x86__64-5865f2?style=flat-square)
+![AppKit](https://img.shields.io/badge/UI-native%20AppKit-a3a6b0?style=flat-square)
+![Codex CLI](https://img.shields.io/badge/Codex%20CLI-0.180.0-35b88f?style=flat-square)
+
+[**Download NCode Desktop**](https://github.com/gusinnow-arch/NCode-Codex/releases/tag/ncode-desktop-v0.1.0) · [Build guide / Руководство](NCode-Desktop/README.md) · [CLI backport](https://github.com/gusinnow-arch/NCode-Codex/tree/fix/high-sierra-0180)
 
 </div>
 
-This branch ports the actual upstream [Codex 0.180.0 release](https://github.com/openai/codex/releases/tag/rust-v0.180.0)
-to macOS 10.13. It is an **experimental build candidate**, not a verified
-High Sierra release. The existing stable branch and tested user installation are unchanged.
+---
 
-## Models
+## Your code, your Mac
 
-The executable uses the official 0.180.0 model catalog and server-model protocol,
-without custom model aliases, client version spoofing or changes to account entitlements.
-The upstream catalog includes GPT-6.3 Astra (minimum client 0.177.0),
-GPT-6.2 Astra/Sol (0.166.0) and other models.
-Actual availability depends on the signed-in account and current usage allowance.
-In a Luna reserve state, other models may be temporarily unavailable.
-A listed model is not proof of working tool execution.
+NCode is a native graphical shell for an installed Codex CLI, not an imitation model or a web wrapper. Work in a familiar chat layout with a project folder, your real Codex sessions, live replies and visible changes.
 
-## Building and verification
+| Workspace | Codex connection |
+| --- | --- |
+| Collapsible session history and search | Real app-server JSON-RPC over local stdio |
+| Dark and light themes, Russian and English | Model choices supplied by your CLI |
+| Markdown, code copy, command output and diffs | Explicit approvals, interrupt and resume |
+| Local settings and conversation history | Existing CLI login, permissions and account limits |
 
-Run the read-only High Sierra candidate CI on the Intel runner,
-or use the build script from the repository root on an Intel Mac with the pinned Rust toolchain.
-Both the CLI and the Code Mode host must pass linking and import checks.
-Any unsupported biometric verification request fails closed; ordinary login
-and sandbox authorization must not be bypassed. The legacy package uses the
-existing silent seasonal recap backend and fails closed for the optional managed
-telemetry route requiring the modern Apple trust verifier. Ordinary TLS validation
-is not relaxed.
+## Screenshots
 
-The upstream V8 archive carries a newer deployment annotation. An executable
-header alone does **not** prove High Sierra compatibility. No binary deployment
-metadata is rewritten. Final acceptance requires a real macOS 10.13 run:
-login, model discovery, selecting an entitled model, a simple Code Mode tool
-call with normal permissions, and a working-directory/sandbox test. The candidate
-must not replace the known working user installation until those checks pass.
+The release includes screenshots captured from the actual native test window with a synthetic local fixture, not generated artwork or private user messages.
 
-## Installation once a compatible archive is verified
+<div align="center">
 
-Unpack the archive into Downloads and run the included installer:
+![Native start screen](https://github.com/gusinnow-arch/NCode-Codex/releases/download/ncode-desktop-v0.1.0/start.png)
 
-```bash
-bash ~/Downloads/codex-high-sierra-x86_64/Install-NCode.command
-```
+![Native conversation with synthetic data](https://github.com/gusinnow-arch/NCode-Codex/releases/download/ncode-desktop-v0.1.0/transcript.png)
 
-If the automatic discovery cannot find the correct directory, pass it explicitly.
-Installation moves the whole package to `~/Applications/NCode-Codex`, preserves a
-prior NCode package as a backup and configures the terminal command `codex`.
-It doesn't require sudo and doesn't modify `~/.codex` authentication or config.
-Open a new Terminal window and type `codex --version`.
+</div>
 
-## Diagnostics
+## Install
+
+1. Download and unpack the Intel `NCode.app`.
+2. Run an installed, compatible Codex CLI and sign in through the CLI if needed.
+3. Launch NCode, select a project and use the composer.
+
+No sudo. No Electron. No extra API service.
+
+The GUI targets Intel macOS 10.13 with native AppKit. This is a **preview**, not a claim of physical High Sierra verification. Check both the GUI and your CLI on the real device; model access is decided by your Codex account. Modern official Codex binaries can require newer macOS. The [NCode CLI backport](https://github.com/gusinnow-arch/NCode-Codex/tree/fix/high-sierra-0180) is separate.
+
+## Build from source
 
 ```bash
-type -a codex
-codex --version
-codex debug models --bundled
-codex debug models
+cd NCode-Desktop
+bash scripts/build.sh
+bash Tests/test.sh
+open build/NCode.app
 ```
 
-The `--bundled` command checks only the catalog shipped in the binary; the
-ordinary debug command may use a cached account catalog. Use `/model` in a
-signed-in session and an actual permitted turn to validate account availability.
-High Sierra disables the standard upstream updater to avoid silently replacing
-the legacy package with an incompatible binary.
+[Detailed compatibility and testing report](NCode-Desktop/QA.md) · [Architecture](NCode-Desktop/Sources/Engine/PROTOCOL.md)
 
-## Credits and licenses
+---
 
-Original [OpenAI Codex](https://github.com/openai/codex), Apache-2.0.
-High Sierra backport work by [NightVibes33](https://github.com/NightVibes33/codex).
-NCode customization by [gusinnow-arch](https://github.com/gusinnow-arch).
-See [LICENSE](LICENSE), [NOTICE](NOTICE), and [upstream README](docs/UPSTREAM-README.md).
+NCode UI by gusinnow-arch. Codex is created by OpenAI; this independent project is a graphical client, not an official OpenAI application.

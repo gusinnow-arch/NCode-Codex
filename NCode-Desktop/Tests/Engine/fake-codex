@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Deterministic, local-only app-server fixture; exits nonzero on protocol violations."""
+import json, os, sys
+assert sys.argv[1:] == ['app-server']
+reader=sys.stdin.buffer
+
+def get():
+    row=reader.readline()
+    if not row: sys.exit(7)
+    return json.loads(row)
+
+def send(m, split=False):
+    b=(json.dumps(m,ensure_ascii=False)+'\n').encode()
+    if split:
+        idx=b.find('е'.encode())+1
+        os.write(1,b[:idx]); os.write(1,b[idx:])
+    else: os.write(1,b)
+
+def req(method):
+    msg=get(); assert msg['method']==method,(msg,method); return msg
+
+def response(m,r): send({'id':m['id'],'result':r})
+
+m=req('initialize'); assert not m['params']['capabilities']['experimentalApi'];response(m,{'userAgent':'fixture','codexHome':'/tmp','platformFamily':'unix','platformOs':'macos'})
+assert req('initialized')=={'method':'initialized'}
+m=req('thread/start'); assert 'sandbox' not in m['params'] and 'approvalPolicy' not in m['params']; response(m,{'thread':{'id':'t1'}})
+m=req('turn/start'); assert m['params']['input'][0]['text']=='два\n$(echo shell) $HOME; «ё»';response(m,{'turn':{'id':'u1'}})
+for delta in ['те','ст']:
+    send({'method':'item/agentMessage/delta','params':{'threadId':'t1','turnId':'u1','itemId':'i1','delta':delta}},True)
+send({'id':1,'method':'unknown/request','params':{}});m=get();assert m['id']==1 and 'error' in m
+for idx,method,decision in [(2,'item/commandExecution/requestApproval','decline'),('s-3','item/fileChange/requestApproval','accept')]:
+    send({'id':idx,'method':method,'params':{'threadId':'t1','turnId':'u1','itemId':'i2','reason':'Fixture test only'}});m=get();assert m=={'id':idx,'result':{'decision':decision}}
+send({'method':'turn/diff/updated','params':{'threadId':'t1','turnId':'u1','diff':'+ok'}})
+m=req('turn/interrupt'); assert m['params']=={'threadId':'t1','turnId':'u1'};response(m,{})
+send({'method':'turn/completed','params':{'threadId':'t1','turn':{'id':'u1','status':'interrupted'}}})
+m=req('thread/list');response(m,{'data':[{'id':'t1'}],'nextCursor':None})
+m=req('thread/read');assert m['params']=={'threadId':'t1','includeTurns':True};response(m,{'thread':{'id':'t1','turns':[]}})
+m=req('thread/resume');assert m['params']=={'threadId':'t1'};response(m,{'thread':{'id':'t1'}})
+m=req('deliberately/invalid');send({'id':m['id'],'error':{'code':-32601,'message':'expected'}})
+send({'method':'fixture/pass','params':{}})
+while reader.readline():pass

@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""No account, network or shell. Only reads/writes UI test markers in an existing test project."""
+import json, os, sys, time
+from pathlib import Path
+assert sys.argv[1:] == ["app-server"]
+sid = "ncode-e2e-session"; tid = None; cwd = None; turns = []; count = 0
+
+def send(obj):
+    print(json.dumps(obj, ensure_ascii=False), flush=True)
+
+def reply(msg, **result):
+    send({"id":msg["id"], "result":result})
+
+def event(method, **params):
+    send({"method":method, "params":dict(threadId=sid, **params)})
+
+def streamed(delta):
+    event("item/agentMessage/delta", turnId=tid, itemId="reply-"+tid, delta=delta)
+
+def completed(text, status="completed"):
+    item={"id":"reply-"+tid, "type":"agentMessage", "text":text}
+    turns[-1]["items"].append(item); turns[-1]["status"]=status
+    event("item/completed", turnId=tid, item=item)
+    event("turn/completed", turn=turns[-1])
+
+for line in sys.stdin:
+    msg=json.loads(line); m=msg["method"]; p=msg.get("params",{})
+    if m=="initialize":
+        reply(msg,userAgent="fixture",platformOs="macos",platformFamily="unix",codexHome="fixture")
+    elif m=="initialized":
+        continue
+    elif m=="thread/list":
+        reply(msg,data=[],nextCursor=None)
+    elif m=="model/list":
+        reply(msg,data=[],nextCursor=None)
+    elif m=="account/read":
+        reply(msg,account=None,requiresOpenaiAuth=False)
+    elif m=="thread/start":
+        cwd=Path(p["cwd"])
+        assert cwd.is_absolute() and (cwd/".ncode-test-directory").is_file()
+        assert "approvalPolicy" not in p and "sandbox" not in p
+        reply(msg,thread={"id":sid,"cwd":str(cwd),"turns":[]})
+    elif m in ("thread/resume","thread/read"):
+        assert p["threadId"]==sid and turns
+        if m=="thread/read":
+            assert p["includeTurns"] is True
+            (cwd/".read-after-resume").write_text("ok")
+        reply(msg,thread={"id":sid,"turns":turns,"cwd":str(cwd)})
+    elif m=="turn/start":
+        assert p["threadId"]==sid
+        count+=1; tid="turn-"+str(count)
+        text=p["input"][0]["text"]
+        expected=['Проверка: "$HOME"\n2+2?', 'Длинный вопрос', 'Ещё один']
+        assert text==expected[count-1], (text,count)
+        user={"id":"user-"+tid,"type":"userMessage","content":[{"type":"text","text":text}]}
+        turn={"id":tid,"items":[user],"status":"inProgress"};turns.append(turn)
+        reply(msg,turn={"id":tid,"items":[],"status":"inProgress"})
+        event("turn/started",turn={"id":tid,"items":[],"status":"inProgress"})
+        event("item/completed",turnId=tid,item=user)
+        if count==1:
+            streamed("Часть первая")
+            # Deliberately do not complete until the UI verifies the on-screen delta.
+            until=time.monotonic()+8
+            while not (cwd/".saw-first-delta").is_file() and time.monotonic()<until:time.sleep(.02)
+            assert (cwd/".saw-first-delta").is_file()
+            streamed(": четыре.")
+            event("turn/diff/updated",turnId=tid,diff="@@ -1 +1 @@\n-один\n+четыре")
+            event("item/completed",turnId=tid,item={"type":"commandExecution","id":"cmd1","command":"echo demo","aggregatedOutput":"fixture output","exitCode":0})
+            completed("Часть первая: четыре.")
+        elif count==2:
+            streamed("Ожидаю остановку")
+        else:
+            streamed("После остановки");completed("После остановки")
+    elif m=="turn/interrupt":
+        assert count==2 and p["threadId"]==sid and p["turnId"]==tid
+        reply(msg);completed("Ожидаю остановку","interrupted")
+    else:
+        if "id" in msg: send({"id":msg["id"],"error":{"code":-32601,"message":m}})

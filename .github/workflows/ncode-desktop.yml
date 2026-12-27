@@ -1,0 +1,74 @@
+name: NCode Desktop · Intel macOS preview
+on:
+  push:
+    branches: ['feature/ncode-desktop']
+    paths:
+      - 'NCode-Desktop/**'
+      - '.github/workflows/ncode-desktop.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ncode-desktop-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: NCode-Desktop
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - run: test "$(uname -m)" = x86_64 && bash scripts/build.sh
+      - name: Native storage, transport and UI end-to-end tests
+        run: |
+          mkdir -p build/previews
+          NCODE_TEST_SCREENSHOTS="$PWD/build/previews" bash Tests/test.sh
+      - name: Package verified app and source
+        run: |
+          cd build
+          ditto -c -k --sequesterRsrc --keepParent NCode.app NCode-macOS-Intel.zip
+          shasum -a 256 NCode-macOS-Intel.zip > SHA256.txt
+          shasum -a 256 -c SHA256.txt
+          cd ..
+          git archive --format=zip --prefix=NCode-Desktop/ HEAD:NCode-Desktop > build/NCode-Desktop-Source.zip
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: NCode-macOS-Intel
+          path: |
+            NCode-Desktop/build/NCode-macOS-Intel.zip
+            NCode-Desktop/build/SHA256.txt
+            NCode-Desktop/build/NCode-Desktop-Source.zip
+            NCode-Desktop/build/previews/*.png
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/feature/ncode-desktop'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: NCode-macOS-Intel
+          path: release
+      - name: Publish new preview release only after successful native tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd release
+          shasum -a 256 -c SHA256.txt
+          tag=ncode-desktop-v0.1.0
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2; exit 1
+          fi
+          assets=(NCode-macOS-Intel.zip SHA256.txt NCode-Desktop-Source.zip)
+          for pic in previews/start.png previews/transcript.png; do
+            if [[ -s "$pic" ]]; then assets+=("$pic"); fi
+          done
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "NCode Desktop 0.1.0 Preview · Intel macOS" --notes "Native AppKit frontend for an installed Codex CLI. Built for Intel x86_64 with macOS 10.13 deployment target. Native tests run on a modern Intel macOS CI runner using synthetic local fixtures; actual High Sierra device and live model/entitlement tests remain necessary. No sudo, no bundled credentials. The separate CLI backport remains unchanged. Screenshot assets, when present, show only synthetic test data." "${assets[@]}"
