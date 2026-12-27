@@ -685,7 +685,9 @@ static void colorButton(NSButton *b, NSColor *c) {
   }
   if (!self.ready || self.loading || (self.sid.length && !self.resumed))
     return;
-  NSString *text = self.input.string;
+  // NSTextView.string can be a live mutable view of the text storage.
+  // Snapshot it before clearing the composer or waiting on thread/start.
+  NSString *text = [self.input.string copy];
   if (![text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length)
     return;
   BOOL isDir = NO;
