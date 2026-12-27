@@ -1,0 +1,71 @@
+name: Publish verified NCode 0.180.0 High Sierra release
+on:
+  push:
+    branches: ['release/high-sierra-0180']
+    paths: ['.github/workflows/publish-high-sierra-0180.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: publish-high-sierra-0180
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'gusinnow-arch/NCode-Codex' && github.ref == 'refs/heads/release/high-sierra-0180'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: 3b22e3e391ede891af3b812084efec4e40faf2cc
+      ARTIFACT_ID: '17973157701'
+      ARTIFACT_SHA: 1a9c36333e703a970a9b549fd562afea20917b47b0425512ca774710b62fc7ce
+      TAG: v0.180.0-high-sierra
+    steps:
+      - name: Verify the exact successful build
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52097866393" > run.json
+          jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .conclusion == "success"' run.json >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > artifact.json
+          jq -e --arg sha "$SOURCE_SHA" --arg digest "sha256:$ARTIFACT_SHA" '.workflow_run.head_sha == $sha and .workflow_run.id == 52097866393 and .expired == false and .size_in_bytes == 221769532 and .digest == $digest' artifact.json >/dev/null
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+      - name: Download original full ZIP and verify both layers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir package
+          cd package
+          ZIP=NCode-Codex-0.180.0-HighSierra-x86_64.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$ZIP"
+          printf '%s  %s\n' "$ARTIFACT_SHA" "$ZIP" > SHA256.txt
+          sha256sum -c SHA256.txt
+          unzip -tq "$ZIP"
+          unzip -j "$ZIP" codex-high-sierra-x86_64.tar.gz SHA256SUMS
+          sha256sum -c SHA256SUMS
+          tar -tzf codex-high-sierra-x86_64.tar.gz > package-files.txt
+          grep -q 'Install-NCode.command' package-files.txt
+      - name: Publish regular public release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd package
+          cat > notes.md <<'EOF'
+          ## NCode Codex CLI 0.180.0 — Intel macOS High Sierra
+
+          The original, complete verified build archive from the successful Intel macOS CI run is provided as a permanent release asset. No rebuild or binary modification was performed for this publication.
+
+          - **ZIP**: complete 222 MB original archive, including the installation package and build verification reports.
+          - **tar.gz**: direct installation package; unzip/extract and run the included `Install-NCode.command`. No sudo is required for normal installation.
+          - **SHA256.txt / SHA256SUMS**: checksums for the outer ZIP and inner tarball.
+
+          All five compiled executables were checked for Intel x86_64, deployment target macOS 10.13.0 and forbidden strong imports; native tests passed on a modern Intel macOS runner. A real High Sierra Mac and authenticated model access remain unverified. Keep your previous working installation until you test the new one. Model availability depends on your Codex account and limits. This CLI is separate from the NCode desktop GUI.
+
+          Source: commit `3b22e3e391ede891af3b812084efec4e40faf2cc`.
+          Build: https://github.com/gusinnow-arch/NCode-Codex/actions/runs/52097866393
+          EOF
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --latest --title "NCode Codex 0.180.0 · Intel macOS 10.13" --notes-file notes.md NCode-Codex-0.180.0-HighSierra-x86_64.zip codex-high-sierra-x86_64.tar.gz SHA256.txt SHA256SUMS
