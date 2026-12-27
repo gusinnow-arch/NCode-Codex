@@ -1,0 +1,36 @@
+name: Publish NCode WebKit Intel
+on:
+  push:
+    branches: [release/ncode-webkit-01]
+    paths: ['.github/workflows/publish-ncode-webkit-01.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the exact successful build and publish its ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          build=52141611303
+          artifact=17988288984
+          source=6bdf1e2b897e99af832658abada0e2e9c2d5d167
+          test "$(gh api "repos/$repo/actions/runs/$build" --jq .conclusion)" = success
+          test "$(gh api "repos/$repo/actions/runs/$build" --jq .head_sha)" = "$source"
+          test "$(gh api "repos/$repo/actions/artifacts/$artifact" --jq .workflow_run.id)" = "$build"
+          gh api "repos/$repo/actions/artifacts/$artifact/zip" > build-artifact.zip
+          echo '32b5495e756ba10749d4b2c518487044d9a0d1bfce44e235ca97036555d587f1  build-artifact.zip' | sha256sum -c -
+          unzip -tq build-artifact.zip
+          unzip -p build-artifact.zip NCode.zip > NCode-WebKit-Intel.zip
+          unzip -tq NCode-WebKit-Intel.zip
+          python3 -c 'import zipfile; z=zipfile.ZipFile("NCode-WebKit-Intel.zip"); names=set(z.namelist()); assert {"NCode.app/Contents/Info.plist","NCode.app/Contents/MacOS/NCode","NCode.app/Contents/Resources/NCode.html"} <= names'
+          sha256sum NCode-WebKit-Intel.zip > NCode-WebKit-SHA256.txt
+          sha256sum -c NCode-WebKit-SHA256.txt
+          tag=ncode-webkit-v0.1.0
+          if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then echo "Release tag already exists; refusing to overwrite." >&2; exit 1; fi
+          gh release create "$tag" --repo "$repo" --target "$source" --latest=false --title "NCode WebKit 0.1.0 · Intel macOS" --notes "Separate WebKit desktop build, targeting Intel macOS 10.13+. Compiled and packaged successfully on macOS 26 Intel. Requires a separately installed Codex CLI. Real High Sierra runtime and live chat are not yet verified. Does not replace the Codex CLI release." NCode-WebKit-Intel.zip NCode-WebKit-SHA256.txt
