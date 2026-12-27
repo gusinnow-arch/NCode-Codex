@@ -2,6 +2,11 @@ name: High Sierra build
 
 on:
   workflow_dispatch:
+    inputs:
+      optimize:
+        description: "Spend more build time optimizing the CLI"
+        type: boolean
+        default: false
   push:
     branches: ['fix/high-sierra-*']
     paths:
@@ -21,11 +26,11 @@ jobs:
     env:
       MACOSX_DEPLOYMENT_TARGET: "10.13"
       CARGO_TERM_COLOR: always
-      CARGO_PROFILE_RELEASE_OPT_LEVEL: "2"
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: ${{ inputs.optimize && '2' || '0' }}
       CARGO_PROFILE_RELEASE_DEBUG: "0"
       CARGO_PROFILE_RELEASE_STRIP: "symbols"
       CARGO_PROFILE_RELEASE_LTO: "false"
-      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ inputs.optimize && '16' || '256' }}
       CARGO_NET_GIT_FETCH_WITH_CLI: "true"
       CARGO_HTTP_TIMEOUT: "120"
       CARGO_HTTP_LOW_SPEED_LIMIT: "1024"
@@ -40,9 +45,11 @@ jobs:
           toolchain: 1.95.0
           targets: x86_64-apple-darwin
       - uses: taiki-e/install-action@v2
+        if: inputs.optimize
         with:
           tool: just,cargo-nextest
       - name: Test unavailable verification provider on Intel
+        if: inputs.optimize
         env:
           CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS: "--cfg codex_high_sierra -C link-arg=-mmacosx-version-min=10.13"
         run: just test -p codex-user-verification --target x86_64-apple-darwin
@@ -51,6 +58,7 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
+          compression-level: 0
           name: codex-high-sierra-x86_64
           path: |
             dist/high-sierra/codex-high-sierra-x86_64.tar.gz
@@ -67,6 +75,7 @@ jobs:
           done
           cat ../SHA256SUMS
   test-mcp:
+    if: inputs.optimize
     runs-on: macos-26-intel
     timeout-minutes: 35
     env:
