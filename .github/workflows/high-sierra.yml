@@ -1,7 +1,13 @@
-name: High Sierra build (manual)
+name: High Sierra build
 
 on:
   workflow_dispatch:
+  push:
+    branches: ['fix/high-sierra-*']
+    paths:
+      - '.github/workflows/high-sierra.yml'
+      - 'scripts/build-high-sierra.sh'
+      - 'codex-rs/user-verification/**'
 
 permissions:
   contents: read
@@ -9,13 +15,15 @@ permissions:
 jobs:
   build:
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    timeout-minutes: 100
     env:
       MACOSX_DEPLOYMENT_TARGET: "10.13"
       CARGO_TERM_COLOR: always
-      CARGO_PROFILE_RELEASE_OPT_LEVEL: "0"
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "2"
+      CARGO_PROFILE_RELEASE_DEBUG: "0"
+      CARGO_PROFILE_RELEASE_STRIP: "symbols"
       CARGO_PROFILE_RELEASE_LTO: "false"
-      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "256"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       CARGO_NET_GIT_FETCH_WITH_CLI: "true"
       CARGO_HTTP_TIMEOUT: "120"
       CARGO_HTTP_LOW_SPEED_LIMIT: "1024"
@@ -29,6 +37,13 @@ jobs:
         with:
           toolchain: 1.95.0
           targets: x86_64-apple-darwin
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just,cargo-nextest
+      - name: Test unavailable verification provider on Intel
+        env:
+          CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS: "--cfg codex_high_sierra -C link-arg=-mmacosx-version-min=10.13"
+        run: just test -p codex-user-verification --target x86_64-apple-darwin
       - name: Build package
         run: bash scripts/build-high-sierra.sh
       - name: Upload build artifact

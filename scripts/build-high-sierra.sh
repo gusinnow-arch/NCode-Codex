@@ -8,7 +8,12 @@ OUT="${1:-$ROOT/dist/high-sierra}"
 WORK="${RUNNER_TEMP:-/tmp}/codex-high-sierra-build"
 
 export MACOSX_DEPLOYMENT_TARGET="$MIN_MACOS"
-export CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS="-C link-arg=-mmacosx-version-min=$MIN_MACOS"
+# Keep Cargo's target dependency resolution and rustc's module selection in sync.
+if [[ -n "${RUSTFLAGS+x}" || -n "${CARGO_ENCODED_RUSTFLAGS+x}" ]]; then
+  echo "Unset RUSTFLAGS and CARGO_ENCODED_RUSTFLAGS for the High Sierra build." >&2
+  exit 1
+fi
+export CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS="--cfg codex_high_sierra -C link-arg=-mmacosx-version-min=$MIN_MACOS"
 
 rm -rf "$OUT" "$WORK"
 mkdir -p "$OUT" "$WORK"
@@ -44,9 +49,9 @@ verify_minos() {
   local minos
   minos="$(otool -l "$binary" | awk '
     /cmd LC_BUILD_VERSION/ { build=1; next }
-    build && $1 == "minos" { print $2; exit }
+    build && $1 == "minos" { print $2; build=0 }
     /cmd LC_VERSION_MIN_MACOSX/ { legacy=1; next }
-    legacy && $1 == "version" { print $2; exit }
+    legacy && $1 == "version" { print $2; legacy=0 }
   ')"
   echo "$(basename "$binary"): macOS minimum $minos"
   case "$minos" in
@@ -58,8 +63,16 @@ verify_minos() {
   esac
 }
 
-verify_minos "$PACKAGE/bin/codex"
-verify_minos "$PACKAGE/codex-path/rg"
+for binary in "$PACKAGE/bin/codex" "$PACKAGE/codex-path/rg"; do
+  verify_minos "$binary"
+  # A modern build host exports newer APIs even with a 10.13 deployment target.
+  nm -u "$binary" > "$WORK/imports.txt"
+  if grep -Eq '(^|[[:space:]])_kSecUseDataProtectionKeychain([[:space:]]|$)' "$WORK/imports.txt"; then
+    echo "error: $binary imports the macOS 10.15 Data Protection Keychain" >&2
+    exit 1
+  fi
+  stat -f '%N: %z bytes' "$binary"
+done
 
 "$PACKAGE/bin/codex" --version
 "$PACKAGE/bin/codex" --help >/dev/null

@@ -4,13 +4,13 @@ mod credential;
 mod error;
 mod guard;
 mod key_namespace;
-#[cfg(any(target_os = "macos", test))]
+#[cfg(all(any(target_os = "macos", test), not(codex_high_sierra)))]
 mod lifecycle_lock;
-#[cfg(any(target_os = "macos", test))]
+#[cfg(all(any(target_os = "macos", test), not(codex_high_sierra)))]
 mod native_operation;
-#[cfg(any(target_os = "macos", test))]
+#[cfg(all(any(target_os = "macos", test), not(codex_high_sierra)))]
 mod platform_macos;
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(not(target_os = "macos"), codex_high_sierra))]
 mod unsupported;
 
 pub use credential::UserVerificationKeyCreation;
@@ -60,17 +60,17 @@ pub trait UserVerificationProvider: Send + Sync {
 
 /// Reports whether this build contains a native provider, independently of local readiness.
 pub fn platform_supported() -> bool {
-    cfg!(target_os = "macos")
+    cfg!(all(target_os = "macos", not(codex_high_sierra)))
 }
 
 /// Probes biometric hardware without reading credentials, prompting, or checking enrollment.
 /// This performs local OS work; async callers should run it off their executor during setup.
 pub fn device_supported() -> bool {
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", not(codex_high_sierra)))]
     {
         platform_macos::device_supported()
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(any(not(target_os = "macos"), codex_high_sierra))]
     {
         false
     }
@@ -79,11 +79,11 @@ pub fn device_supported() -> bool {
 pub fn platform_provider(
     namespace: UserVerificationKeyNamespace,
 ) -> Arc<dyn UserVerificationProvider> {
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", not(codex_high_sierra)))]
     {
         Arc::new(platform_macos::NativeProvider { namespace })
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(any(not(target_os = "macos"), codex_high_sierra))]
     {
         let _ = namespace.label;
         Arc::new(unsupported::UnsupportedProvider)

@@ -8,7 +8,7 @@
 
 Terminal coding agent · Explicit update consent · Intel Mac backport
 
-[Features](#features) · [Build](#build) · [Updates](#updates) · [Security](#security) · [Credits](#credits)
+[High Sierra](#high-sierra) · [Features](#features) · [Build](#build) · [Updates](#updates) · [Security](#security) · [Credits](#credits)
 
 </div>
 
@@ -20,6 +20,29 @@ NCode Codex is a personal fork of the Codex CLI. It builds on the
 [High Sierra backport by NightVibes33](https://github.com/NightVibes33/codex),
 which is based on [OpenAI Codex](https://github.com/openai/codex).
 
+## High Sierra
+
+**Intel Macs  ·  macOS 10.13.6  ·  Terminal**
+
+Use the **codex-high-sierra-x86_64** artifact from a successful
+[High Sierra build](https://github.com/gusinnow-arch/NCode-Codex/actions/workflows/high-sierra.yml)
+that includes the Keychain fix. The original `v0.1.0-preview` binary fails at startup
+on 10.13. Unzip the Actions download and open Terminal in the folder containing
+`SHA256SUMS`. Use a fresh folder to keep your old installation intact.
+
+```bash
+shasum -a 256 -c SHA256SUMS &&
+tar -xzf codex-high-sierra-x86_64.tar.gz &&
+cd codex-high-sierra-x86_64 &&
+./bin/codex --version &&
+./bin/codex
+```
+
+The legacy package keeps regular Keychain access. Native biometric verification
+requires a newer Keychain API and reports unavailable in this package. Requests
+that require that verification cannot be approved here. Modern builds retain
+the native provider.
+
 ## Features
 
 | Feature | Behavior |
@@ -29,7 +52,7 @@ which is based on [OpenAI Codex](https://github.com/openai/codex).
 | Safe default | The default choice skips the update |
 | Reminder opt-out | Permanently disables update reminders until reset |
 | Manual update | `codex update` requires interactive confirmation |
-| High Sierra | Inherits the Intel macOS 10.13 backport build configuration |
+| High Sierra | Checks the 10.13 deployment target and rejects the newer Keychain import |
 
 ## Build
 
@@ -38,13 +61,14 @@ dependencies described in [the upstream build guide](docs/install.md).
 
 ```bash
 cd codex-rs
-cargo build --locked -p codex-cli --bin codex
+cargo build -p codex-cli --bin codex
 ./target/debug/codex --version
 ```
 
-For a release build, use `cargo build --locked --release -p codex-cli --bin codex`.
+For a standard release build, use `cargo build --release -p codex-cli --bin codex`.
 The High Sierra build script is in `scripts/build-high-sierra.sh` and requires
-an Intel macOS build environment. A deployment target alone does not establish
+an Intel macOS build environment. Run `bash scripts/build-high-sierra.sh` from
+the repository root. A deployment target alone does not establish
 runtime compatibility. Test on a real macOS 10.13 machine before distributing.
 
 ## Updates
@@ -59,8 +83,8 @@ See [update policy](NCode-update-policy.md).
 
 ## Security
 
-This is an experimental source fork. No prebuilt NCode binary has been
-verified or released here. Inspect code and build dependencies before use.
+This is an experimental source fork. CI runs on a newer Intel Mac. A successful
+build still needs a launch test on High Sierra. Inspect code and build dependencies before use.
 The inherited legacy updater can execute an installer hosted by NightVibes33
 after consent. Review that installer before approving an update. The separate
 ChatGPT desktop compatibility installer is inherited and has different security
